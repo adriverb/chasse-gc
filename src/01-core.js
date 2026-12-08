@@ -1,7 +1,7 @@
 /* Chasse GC — application personnelle de cartographie et tableau de chasse.
    Toutes les données restent sur l'appareil (IndexedDB). Aucune synchronisation. */
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -20,30 +20,39 @@ const DB = {
     return new Promise((res, rej) => {
       const r = indexedDB.open('chasse-gc', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onsuccess = () => { const db = r.result; db.onclose = () => { if (this.db === db) this.db = null; }; db.onversionchange = () => { db.close(); if (this.db === db) this.db = null; }; this.db = db; res(); };
       r.onerror = () => rej(r.error);
+      r.onblocked = () => rej(new Error('Base bloquée'));
     });
+  },
+  /* Safari ferme parfois la connexion (arrière-plan, mise en veille) : on rouvre et on réessaie */
+  async tx(fn, tries = 3) {
+    for (let i = 0; i < tries; i++) {
+      try { if (!this.db) await this.open(); return await fn(this.db); }
+      catch (e) { const closing = e && (e.name === 'InvalidStateError' || /closing|closed/i.test(e.message || '')); if (!closing || i === tries - 1) throw e; try { this.db && this.db.close(); } catch (x) {} this.db = null; await new Promise(r => setTimeout(r, 150 * (i + 1))); }
+    }
   },
   get(k) {
-    return new Promise((res, rej) => {
-      const t = this.db.transaction('kv').objectStore('kv').get(k);
+    return this.tx(db => new Promise((res, rej) => {
+      const t = db.transaction('kv').objectStore('kv').get(k);
       t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error);
-    });
+    }));
   },
   set(k, v) {
-    return new Promise((res, rej) => {
-      const tx = this.db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k);
-      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
-    });
+    return this.tx(db => new Promise((res, rej) => {
+      const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k);
+      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('closing'));
+    }));
   }
 };
 const COLLS = ['maps', 'markers', 'enceintes', 'hunters', 'days', 'settings', 'contacts'];
 const S = { maps: [], markers: [], enceintes: [], hunters: [], days: [], contacts: [], settings: {} };
 const dirty = new Set();
+let saveErrShown = false;
 const flush = debounce(async () => {
   const keys = [...dirty]; dirty.clear();
-  try { for (const k of keys) await DB.set(k, S[k]); }
-  catch (e) { dialog({ title: 'Enregistrement impossible', html: `<p>L'appareil a refusé d'enregistrer les données (${esc(e.message || e)}). Libérez de l'espace puis réessayez, et exportez une sauvegarde.</p>`, ok: 'OK' }); }
+  try { for (const k of keys) await DB.set(k, S[k]); saveErrShown = false; }
+  catch (e) { keys.forEach(k => dirty.add(k)); setTimeout(() => flush(), 2000); if (saveErrShown) return; saveErrShown = true; dialog({ title: 'Enregistrement impossible', html: `<p>L'appareil a refusé d'enregistrer les données (${esc(e.message || e)}). Libérez de l'espace puis réessayez, et exportez une sauvegarde.</p>`, ok: 'OK' }); }
 }, 300);
 function save(...keys) { keys.forEach(k => dirty.add(k)); flush(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }
 async function loadAll() { for (const k of COLLS) { const v = await DB.get(k); if (v !== undefined) S[k] = v; } }
