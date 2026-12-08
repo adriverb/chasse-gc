@@ -28,7 +28,7 @@ function initMap() {
   map.createPane('zones').style.zIndex = 380;
   map.createPane('safety').style.zIndex = 590;
   map.createPane('me').style.zIndex = 700;
-  setBase(S.settings.base || 'topo');
+  setBase(S.settings.base || 'ortho');
   L_.enc = L.layerGroup().addTo(map);
   L_.postes = L.layerGroup().addTo(map);
   L_.markers = L.layerGroup().addTo(map);

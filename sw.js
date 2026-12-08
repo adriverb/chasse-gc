@@ -1,5 +1,5 @@
 /* Service worker : application disponible hors ligne + cache des fonds de carte */
-const SHELL = 'shell-v1.1.0';
+const SHELL = 'shell-v1.2.0';
 const TILES = 'tiles-v1';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/xlsx.full.min.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const TILE_HOSTS = ['cartoweb.wmts.ngi.be', 'geoservices.wallonie.be', 'tile.openstreetmap.org'];

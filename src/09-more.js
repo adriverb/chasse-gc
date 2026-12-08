@@ -13,6 +13,7 @@ async function restoreFile() {
 async function importData(o) {
   if (!o || o.format !== 'gc-chasse') { dialog({ title: 'Fichier non reconnu', html: '<p>Ce fichier ne provient pas de cette application.</p>' }); return false; }
   const n = k => (o[k] || []).length;
+  if (o.kind === 'pack') (o.maps || []).forEach(m => m.hidden = true);
   const r = await dialog({ title: o.kind === 'pack' ? 'Charger les données' : 'Restaurer une sauvegarde', html: `<p>Contenu : ${n('maps')} carte(s), ${n('markers')} repère(s)/postes, ${n('enceintes')} enceinte(s), ${n('hunters')} chasseur(s), ${n('days')} journée(s).</p><p><b>Fusionner</b> ajoute et met à jour sans rien effacer. <b>Remplacer</b> efface d'abord tout ce qui est sur cet appareil.</p>`, ok: 'Fusionner', cancel: 'Annuler', extra: ['Remplacer tout'] });
   if (!r) return false;
   if (r === 'x0' && !(await confirmDlg('Tout remplacer ?', 'Toutes les données actuelles de cet appareil seront effacées et remplacées par le fichier.', 'Remplacer'))) return false;
@@ -110,7 +111,7 @@ function showLayers() {
     <div class="small muted" style="font-weight:600">Fond de carte</div>
     <div class="chips">${Object.entries(BASES).map(([k, v]) => `<button class="chip ${k === baseKey ? 'on' : ''}" data-b="${k}">${v.name}</button>`).join('')}</div>
     <div class="small muted" style="font-weight:600;margin-top:6px">Afficher</div>
-    <label class="item list"><input type="checkbox" id="lyMaps" ${S.maps.some(m => !m.hidden) ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Mes cartes importées</b></span></label>
+    <label class="item list"><input type="checkbox" id="lyMaps" ${S.maps.some(m => !m.hidden) ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Afficher les cartes papier</b></span></label>
     <label class="item list"><input type="checkbox" id="lyEnc" ${S.settings.showEnc !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Enceintes</b><small>contours approximatifs (postes reliés)</small></span></label>
     <label class="item list"><input type="checkbox" id="lyPst" ${S.settings.showPostes !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Postes</b><small>visibles à partir d'un zoom rapproché</small></span></label>
     <label class="item list"><input type="checkbox" id="lyFade" ${S.settings.fadeZoom !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Estomper les cartes papier en zoom rapproché</b><small>le fond IGN / la photo aérienne restent nets</small></span></label>
@@ -139,6 +140,7 @@ function refreshAll() { refreshCalMaps(); refreshMarkers(); refreshEnceintes(); 
 async function init() {
   try { await DB.open(); await loadAll(); }
   catch (e) { document.body.innerHTML = `<div style="padding:30px;color:#fff">Stockage local indisponible (navigation privée ?). L'application a besoin d'enregistrer les données sur l'appareil.<br><small>${esc(e.message || e)}</small></div>`; return; }
+  if (!S.settings.mig120) { S.maps.forEach(m => m.hidden = true); if (!S.settings.base || S.settings.base === 'topo') S.settings.base = 'ortho'; S.settings.mig120 = true; save('maps'); save('settings'); }
   initMap(); refreshAll();
   map.on('dragstart', () => { if (GPS.follow) { GPS.follow = false; locBtn(); } });
   $('#bZoomIn').onclick = () => map.zoomIn(); $('#bZoomOut').onclick = () => map.zoomOut();
