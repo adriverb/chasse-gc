@@ -54,7 +54,13 @@ function selectMarker(id) {
   for (const i of [prev, id]) { const k = S.markers.find(x => x.id === i), l = mkLayers.get(i); if (k && l) l.setIcon(iconFor(k, i === selId)); }
 }
 
-function newMarkerAt(ll, preset = {}) {
+async function newMarkerAt(ll, preset = {}) {
+  const d = S.days.find(x => x.date === todayStr());
+  if (d && d.battues.length && Object.keys(d.assign || {}).length && !preset.type) {
+    const r = await dialog({ title: 'Ici :', html: `<p class="small muted">${fmtLL(ll.lat, ll.lng)}</p>`, ok: 'Animal tombé / tiré ici', cancel: 'Annuler', extra: ['Nouveau repère'] });
+    if (r === true) { setTab('tableau', true); editEntry(d, null, { fall: { lat: ll.lat, lng: ll.lng } }); return; }
+    if (r !== 'x0') return;
+  }
   editMarker({ id: null, type: preset.type || 'petit_mirador', name: '', lat: ll.lat, lng: ll.lng, note: '', ...preset });
 }
 function editMarker(k) {

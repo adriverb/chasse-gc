@@ -38,7 +38,7 @@ function initMap() {
   const v = S.settings.view;
   if (v) map.setView([v.lat, v.lng], v.z); else map.setView([50.235, 5.13], 13);
   map.on('moveend', debounce(() => { const c = map.getCenter(); S.settings.view = { lat: c.lat, lng: c.lng, z: map.getZoom() }; save('settings'); }, 800));
-  map.on('zoomend', () => refreshPostes());
+  map.on('zoomend', () => { refreshPostes(); fadeCal(); });
   initLongPress();
   map.on('click', e => { if (pickMode) { const f = pickMode; pickMode = null; $('#map').style.cursor = ''; f(e.latlng); } });
 }
@@ -66,10 +66,12 @@ function refreshCalMaps() {
   calLayers.clear();
   for (const m of S.maps) {
     if (m.hidden || !calOf(m).H) continue;
-    const l = new CalImage(m); l.addTo(map); calLayers.set(m.id, l);
+    const l = new CalImage(m); l.addTo(map); calLayers.set(m.id, l); l.setOpacity(calOpacity(m));
   }
 }
-function setMapOpacity(m, o) { m.opacity = o; const l = calLayers.get(m.id); if (l) l.setOpacity(o); save('maps'); }
+function calOpacity(m) { const o = m.opacity ?? .85; const z = map ? map.getZoom() : 0; return S.settings.fadeZoom === false || z < 17 ? o : Math.min(o, z >= 18 ? .25 : .45); }
+function fadeCal() { for (const m of S.maps) { const l = calLayers.get(m.id); if (l) l.setOpacity(calOpacity(m)); } }
+function setMapOpacity(m, o) { m.opacity = o; const l = calLayers.get(m.id); if (l) l.setOpacity(calOpacity(m)); save('maps'); }
 
 function territoryBounds() {
   let b = null; const ext = x => { if (!x) return; b = b ? b.extend(x) : L.latLngBounds(x, x); };

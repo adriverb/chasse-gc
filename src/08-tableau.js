@@ -54,6 +54,9 @@ function showDay(id) {
     <h3 class="sec">Tirs enregistrés</h3>
     ${d.battues.map(x => { const es = d.entries.filter(e => e.battueId === x.id); return es.length ? `<div class="small" style="font-weight:700;margin:4px 0">${esc(encName(x.enc))}</div><div class="list">${es.map(e => `<div class="item" data-e="${e.id}"><div class="t"><b>${esc(e.species || '—')} · ${OUT[e.outcome] || ''}</b><small>${esc(hunterName(e.hunterId))} (poste ${esc(posteOf(d, e.hunterId) || '?')}) · ${+e.shots || 0} balle(s)${e.time ? ' · ' + esc(e.time) : ''}${e.fall ? ' · 📍 chute' : ''}${e.note ? ' · ' + esc(e.note) : ''}</small></div><span>›</span></div>`).join('')}</div>` : ''; }).join('') || '<div class="small muted">Aucun tir.</div>'}
 
+    <h3 class="sec">Photos de la feuille papier</h3>
+    <div class="row">${(d.photos || []).map(ph => `<img src="${ph.data}" data-pic="${ph.id}" style="width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #ccc" alt="photo">`).join('')}<button class="btn alt sm" id="dPhAdd">+ Photo</button></div>
+    <button class="btn alt sm noprint" id="dSheet">Feuille papier à imprimer (noms, postes, cases)</button>
     <h3 class="sec">Résumé</h3>
     ${summaryTables(sum)}
     <label class="f">Notes de la journée<textarea id="dNotes">${esc(d.notes || '')}</textarea></label>
@@ -69,6 +72,9 @@ function showDay(id) {
   $('#dAddH', b).onclick = () => addHuntersToDay(d);
   $('#dShot', b).onclick = () => editEntry(d, null);
   $$('[data-e]', b).forEach(x => x.onclick = () => editEntry(d, x.dataset.e));
+  $('#dPhAdd', b).onclick = async () => { const f = await pickFile('image/*'); if (!f) return; try { const im = await loadImg(await readAsDataURL(f)); const c = toCanvas(im, 2200); d.photos = d.photos || []; d.photos.push({ id: uid('ph'), data: c.toDataURL('image/jpeg', 0.82), at: new Date().toISOString() }); save('days'); showDay(d.id); toast('Photo ajoutée'); } catch (e) { toast('Photo illisible'); } };
+  $$('[data-pic]', b).forEach(i => i.onclick = () => viewDayPhoto(d, i.dataset.pic));
+  $('#dSheet', b).onclick = () => printSheet(d);
   $('#dNotes', b).onchange = e => { d.notes = e.target.value; save('days'); };
   $('#dShare', b).onclick = () => shareDay(d);
   $('#dXls', b).onclick = () => exportXlsx([d], `Tableau ${d.date} ${d.territory || ''}`.trim());
@@ -83,9 +89,9 @@ async function addHuntersToDay(d) {
   for (const n of (r.new || '').split('\n').map(s => s.trim()).filter(Boolean)) { let h = S.hunters.find(x => x.name.toLowerCase() === n.toLowerCase()); if (!h) { h = { id: uid('h'), name: n, tel: '', note: '' }; S.hunters.push(h); } d.assign[h.id] = d.assign[h.id] || ''; }
   save('days', 'hunters'); showDay(d.id);
 }
-function editEntry(d, eid) {
+function editEntry(d, eid, preset = null) {
   const isNew = !eid; const lastB = d.entries.length ? d.entries[d.entries.length - 1].battueId : d.battues[d.battues.length - 1]?.id;
-  const e = isNew ? { id: uid('e'), battueId: lastB, hunterId: '', species: 'Sanglier', outcome: 'tué', shots: 1, time: nowTime(), note: '', fall: null } : { ...d.entries.find(x => x.id === eid) };
+  const e = isNew ? { id: uid('e'), battueId: lastB, hunterId: '', species: 'Sanglier', outcome: 'tué', shots: 1, time: nowTime(), note: '', fall: null, ...(preset || {}) } : { ...d.entries.find(x => x.id === eid) };
   const hs = Object.keys(d.assign).map(h => S.hunters.find(x => x.id === h)).filter(Boolean).sort((a, b) => (parseInt(d.assign[a.id]) || 999) - (parseInt(d.assign[b.id]) || 999));
   const b = Sheet.open(isNew ? 'Nouveau tir' : 'Modifier le tir', `<div class="col">
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Battue</div><div class="chips" id="eB">${d.battues.map((x, i) => `<button class="chip ${x.id === e.battueId ? 'on' : ''}" data-b="${x.id}">${i + 1}. ${esc(encName(x.enc))}</button>`).join('')}</div></div>
@@ -252,4 +258,32 @@ function refreshShots() {
       if ($('#fP', bb)) $('#fP', bb).onclick = () => openMarker(pm.id);
     }).addTo(L_.shots);
   }
+}
+
+function viewDayPhoto(d, pid) {
+  const ph = (d.photos || []).find(x => x.id === pid); if (!ph) return;
+  const f = $('#full'); f.classList.remove('hidden');
+  f.innerHTML = `<div class="bar"><h2>Feuille du ${esc(frDate(d.date))}</h2><button class="btn danger sm" id="pvDel">Supprimer</button><button class="btn alt sm" id="pvClose">Fermer</button></div><div class="body" style="padding:0;background:#222;position:relative"><div id="pvMap" style="position:absolute;inset:0"></div></div>`;
+  loadImg(ph.data).then(im => {
+    const om = L.map('pvMap', { crs: L.CRS.Simple, minZoom: -5, maxZoom: 3, zoomControl: false, attributionControl: false });
+    const bb = [[-im.height, 0], [0, im.width]]; L.imageOverlay(im.src, bb).addTo(om); om.fitBounds(bb);
+    const close = () => { om.remove(); f.classList.add('hidden'); f.innerHTML = ''; };
+    $('#pvClose').onclick = close;
+    $('#pvDel').onclick = async () => { if (await confirmDlg('Supprimer la photo ?', 'La photo sera retirée de cette journée.')) { d.photos = d.photos.filter(x => x.id !== pid); save('days'); close(); showDay(d.id); } };
+  });
+}
+function printSheet(d) {
+  const hs = Object.keys(d.assign || {}).map(h => S.hunters.find(x => x.id === h)).filter(Boolean).sort((a, b) => (parseInt(d.assign[a.id]) || 999) - (parseInt(d.assign[b.id]) || 999));
+  const nb = Math.max(d.battues.length, 3);
+  const cols = Array.from({ length: nb }, (_, i) => d.battues[i] ? `${i + 1}. ${esc(encName(d.battues[i].enc))}` : `${i + 1}. ……………`);
+  const rows = hs.map(h => ({ p: d.assign[h.id] || '', n: h.name })).concat(Array.from({ length: Math.max(4, 22 - hs.length) }, () => ({ p: '', n: '' })));
+  const b = Sheet.open('Feuille papier', `<div class="col">
+    <div class="row noprint"><button class="btn alt sm" id="psBack">‹ Journée</button><button class="btn sm" id="psPrint">Imprimer / PDF</button></div>
+    <div style="font-size:12px">
+    <h2 style="margin:0 0 4px">Tableau de chasse – ${esc(frDate(d.date))} – ${esc(d.territory || '')}</h2>
+    <div class="small">Par battue : espèce · résultat (T = tué, B = blessé, M = manqué) · nombre de balles. Blessé : baliser (rubalise) et prévenir.</div>
+    <table class="t" style="font-size:12px;margin-top:6px;border:1px solid #999"><tr><th style="width:42px">Poste</th><th>Chasseur</th>${cols.map(c => `<th>${c}<br><span style="font-weight:400">espèce · T/B/M · balles</span></th>`).join('')}</tr>
+    ${rows.map(r => `<tr style="height:30px"><td style="border:1px solid #bbb;text-align:center;font-weight:700">${esc(r.p)}</td><td style="border:1px solid #bbb">${esc(r.n)}</td>${cols.map(() => '<td style="border:1px solid #bbb"></td>').join('')}</tr>`).join('')}</table>
+    <div class="small" style="margin-top:8px">Contacts : ${(S.contacts || []).map(c => esc(c.name + ' ' + c.tel)).join(' · ')}</div></div></div>`, { tall: true, id: 'printsheet' });
+  $('#psBack', b).onclick = () => showDay(d.id); $('#psPrint', b).onclick = () => setTimeout(() => window.print(), 100);
 }

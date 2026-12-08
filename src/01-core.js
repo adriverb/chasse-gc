@@ -1,7 +1,7 @@
 /* Chasse GC — application personnelle de cartographie et tableau de chasse.
    Toutes les données restent sur l'appareil (IndexedDB). Aucune synchronisation. */
 'use strict';
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

@@ -113,10 +113,12 @@ function showLayers() {
     <label class="item list"><input type="checkbox" id="lyMaps" ${S.maps.some(m => !m.hidden) ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Mes cartes importées</b></span></label>
     <label class="item list"><input type="checkbox" id="lyEnc" ${S.settings.showEnc !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Enceintes</b><small>contours approximatifs (postes reliés)</small></span></label>
     <label class="item list"><input type="checkbox" id="lyPst" ${S.settings.showPostes !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Postes</b><small>visibles à partir d'un zoom rapproché</small></span></label>
+    <label class="item list"><input type="checkbox" id="lyFade" ${S.settings.fadeZoom !== false ? 'checked' : ''} style="width:22px;height:22px"><span class="t"><b>Estomper les cartes papier en zoom rapproché</b><small>le fond IGN / la photo aérienne restent nets</small></span></label>
     ${S.maps.map(m => `<label class="f">${esc(m.name)} – transparence<input type="range" min="0" max="1" step="0.05" value="${m.opacity ?? .85}" data-op="${m.id}"></label>`).join('')}
   </div>`, { id: 'layers' });
   $$('[data-b]', b).forEach(c => c.onclick = () => { setBase(c.dataset.b); showLayers(); });
   $('#lyMaps', b).onchange = e => { S.maps.forEach(m => m.hidden = !e.target.checked); save('maps'); refreshCalMaps(); };
+  $('#lyFade', b).onchange = e => { S.settings.fadeZoom = e.target.checked; save('settings'); fadeCal(); };
   $('#lyEnc', b).onchange = e => { S.settings.showEnc = e.target.checked; save('settings'); refreshEnceintes(); };
   $('#lyPst', b).onchange = e => { S.settings.showPostes = e.target.checked; save('settings'); refreshPostes(); };
   $$('[data-op]', b).forEach(r => r.oninput = () => setMapOpacity(S.maps.find(m => m.id === r.dataset.op), +r.value));
