@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Chasse GC</title>
+<meta name="theme-color" content="#2f3b26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chasse GC">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map"></div>
+
+<!-- Readout GPS -->
+<div id="readout" class="hidden" aria-live="polite"></div>
+<div id="toast" class="hidden"></div>
+<div id="safetyBar" class="hidden"></div>
+
+<!-- Boutons carte -->
+<div id="ctrl">
+  <button id="bLayers" class="fab" title="Couches et transparence" aria-label="Couches"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5Zm-7.6 8.8L2 13l10 5 10-5-2.4-1.2L12 15.6 4.4 11.8Zm0 4L2 17l10 5 10-5-2.4-1.2L12 19.6 4.4 15.8Z"/></svg></button>
+  <button id="bZoomIn" class="fab" aria-label="Zoom avant"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+  <button id="bZoomOut" class="fab" aria-label="Zoom arrière"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button>
+  <button id="bFit" class="fab" title="Tous mes territoires" aria-label="Tous mes territoires"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4V4Zm10 0h6v6h-2V6h-4V4ZM4 14h2v4h4v2H4v-6Zm14 0h2v6h-6v-2h4v-4Z"/></svg></button>
+  <button id="bCompass" class="fab" title="Orientation du téléphone" aria-label="Orientation"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm0 2-3 7h6l-3-7Z"/></svg></button>
+  <button id="bLocate" class="fab big" title="Ma position" aria-label="Ma position"><svg viewBox="0 0 24 24"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1V2Zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/></svg></button>
+</div>
+
+<!-- Barre du bas -->
+<nav id="tabs">
+  <button data-tab="map" class="on"><svg viewBox="0 0 24 24"><path d="m9 3 6 2 6-2v16l-6 2-6-2-6 2V5l6-2Zm1 2.3v12.4l4 1.3V6.6l-4-1.3Z"/></svg><span>Carte</span></button>
+  <button data-tab="markers"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>Repères</span></button>
+  <button data-tab="tableau"><svg viewBox="0 0 24 24"><path d="M4 3h16v18H4V3Zm2 2v3h12V5H6Zm0 5v9h5v-9H6Zm7 0v9h5v-9h-5Z"/></svg><span>Tableau</span></button>
+  <button data-tab="maps"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm2 2v8l4-4 3 3 3-4 4 5V7H5Zm3 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3Z"/></svg><span>Cartes</span></button>
+  <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/></svg><span>Plus</span></button>
+</nav>
+
+<!-- Panneau (bottom sheet) -->
+<section id="sheet" class="hidden" role="dialog" aria-modal="false">
+  <header><div class="grip"></div><h2 id="sheetTitle"></h2><button id="sheetMin" class="icon" aria-label="Réduire">▾</button><button id="sheetClose" class="icon" aria-label="Fermer">✕</button></header>
+  <div id="sheetBody"></div>
+</section>
+
+<!-- Ecran plein (préparation / calibration) -->
+<section id="full" class="hidden"></section>
+
+<!-- Dialogue -->
+<div id="dlgWrap" class="hidden"><div id="dlg" role="alertdialog"></div></div>
+
+<input type="file" id="fileIn" class="hidden">
+<script src="vendor/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
